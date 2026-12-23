@@ -13,6 +13,10 @@
     analisis: 'M5 20v-7M12 20V5M19 20V10', tetapan: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6', kamera: 'M4 8h4l2-3h4l2 3h4v11H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z'
   };
   const ikon = n => `<svg class="ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="${IKON[n]}"/></svg>`;
+  /** Bunga raya: lima kelopak dan debunga. */
+  const bunga = kelas => `<svg class="bunga ${kelas}" viewBox="0 0 100 100" aria-hidden="true">${[0, 72, 144, 216, 288].map(a =>
+    `<g transform="rotate(${a} 50 50)"><g class="kelopak"><path d="M50 52C28 40 19 17 35 7c5-3 10 1 15-2 5 3 10-1 15 2 16 10 7 33-15 45z"/><path class="urat" d="M50 46V20M46 40 39 22M54 40l7-18"/></g></g>`).join('')}
+    <circle class="tengah" cx="50" cy="50" r="8"/><g class="debunga"><path d="M50 50 67 27"/><circle cx="67" cy="27" r="3.4"/><circle cx="61" cy="28" r="2.6"/><circle cx="68" cy="34" r="2.6"/><circle cx="72" cy="23" r="2.6"/></g></svg>`;
   const TAB = [['utama', 'Utama'], ['isi', 'Pengisian'], ['rekod', 'Rekod'], ['analisis', 'Analisis'], ['tetapan', 'Tetapan']];
 
   let S;
@@ -49,7 +53,7 @@
   /* ---------- Login ---------- */
   function paparLogin(mesej) {
     app.className = 'luar';
-    app.innerHTML = `<main class="login"><h1>Rekod Perkembangan Murid</h1>
+    app.innerHTML = `<main class="login">${bunga('b1')}<h1>Rekod Perkembangan Murid</h1>
       ${Api.sedia() ? `<form id="login"><p class="mesej" role="alert">${esc(mesej)}</p>
       ${medan('Email', '<input type="email" name="email" autocomplete="username" required>')}
       ${medan('Kata laluan', '<input type="password" name="kata" autocomplete="current-password" required>')}
@@ -110,7 +114,7 @@
       const d = L.tambahHari(awal, i), kelas = [d === k.tarikh ? 'kini' : '', i > 4 ? 'hujung' : '', L.cariCuti(d, t.cuti) ? 'cuti' : ''].join(' ');
       return `<li class="${kelas}"${d === k.tarikh ? ' aria-current="date"' : ''}><span>${L.namaHari(d).slice(0, 3)}</span><b>${+d.slice(8)}</b></li>`;
     }).join('');
-    isi.innerHTML = `<section class="muka"><h1>Selamat Datang ke Rekod Perkembangan Murid</h1><p class="tag">${esc(S.guru.nama || S.guru.email)}</p>
+    isi.innerHTML = `<section class="muka">${bunga('b1')}${bunga('b2')}${bunga('b3')}<h1>Selamat Datang ke Rekod Perkembangan Murid</h1><p class="tag">${esc(S.guru.nama || S.guru.email)}</p>
       <p class="jam"><time id="jam">${k.masa}</time><span id="saat">${k.saat}</span></p>
       <p class="tarikh">${L.namaHari(k.tarikh)}, ${L.tarikhPanjang(k.tarikh)}</p></section>
       <section class="minggu"><h2>${m.jenis === 'kosong' ? 'Minggu persekolahan' : esc(L.teksMinggu(m))}</h2>
@@ -225,6 +229,26 @@
     if (S.gambar.length || (S.borang && S.borang.murid.some(m => m.gambar.length)) || (S.detail && S.detail.murid.some(m => m.gambar.length))) e.preventDefault();
   });
 
+  /* ---------- Popup tahniah ---------- */
+  const tahniah = $('#tahniah');
+  $('#tutupTahniah').onclick = () => tahniah.close();
+  tahniah.onclick = e => { if (e.target === tahniah) tahniah.close(); };
+  tahniah.onclose = () => $$('.tabur').forEach(x => x.remove());
+  function raikan(r, gambar) {
+    $('#butirTahniah').textContent = `${r.kelas}, ${r.subjek}. ${r.murid.length} murid sudah direkod.${gambar ? ` ${gambar} gambar sedang dihantar, jangan tutup app dahulu.` : ''}`;
+    $('#mekar').innerHTML = bunga('besar');
+    if (!tahniah.open) tahniah.showModal();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for (let i = 0; i < 36; i++) {
+      const k = document.createElement('i'), hanyut = (Math.random() - .5) * 160, pusing = 200 + Math.random() * 500;
+      k.className = 'tabur w' + i % 5;
+      k.style.left = Math.random() * 100 + 'vw';
+      tahniah.append(k);
+      k.animate([{ transform: 'translate(0,-30px) rotate(0deg)', opacity: 1 }, { opacity: 1, offset: .8 }, { transform: `translate(${hanyut}px,${innerHeight + 30}px) rotate(${pusing}deg)`, opacity: 0 }],
+        { duration: 2400 + Math.random() * 2000, delay: Math.random() * 900, easing: 'cubic-bezier(.3,.2,.6,1)', fill: 'both' }).onfinish = () => k.remove();
+    }
+  }
+
   /* ---------- 2. Pengisian ---------- */
   const kunciDraf = () => 'rpm.draf.' + Api.email();
   function bacaDraf() {
@@ -249,7 +273,7 @@
       ${b ? `<section class="draf"><h2>Isian belum disimpan</h2><p>${esc([b.kelas, b.subjek].filter(Boolean).join(', ') || 'Kelas belum dipilih')}, ${L.tarikhPanjang(b.tarikh)}</p>
         <button class="btn utama" id="sambung">Sambung isian</button><button class="btn lut" id="buangDraf">Buang isian</button></section>`
       : '<button class="btn utama besar" id="tambah">Tambah RPM</button>'}
-      <h2>Direkod hari ini</h2>${rekod.length ? `<ul class="senarai">${rekod.map(kad).join('')}</ul>` : '<p class="kosong">Belum ada RPM untuk hari ini.</p>'}`;
+      <h2>Direkod hari ini</h2>${rekod.length ? `<ul class="senarai">${rekod.map(kad).join('')}</ul>` : `<div class="kosong">${bunga('b2')}<p>Belum ada RPM untuk hari ini.</p></div>`}`;
     isi.onclick = e => {
       if (e.target.id === 'tambah') {
         const k = L.sekarang();
@@ -310,7 +334,7 @@
       if (s !== S) return;
       gantiRekod(r); beratur(r.id, murid); buangDraf();
       if (S.tab === 'isi') { papar(); scrollTo(0, 0); }
-      maklum('RPM disimpan.');
+      raikan(r, murid.reduce((n, m) => n + m.gambar.length, 0));
     });
   }
   function tandaBelum(murid) {

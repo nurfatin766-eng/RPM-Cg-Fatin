@@ -6,13 +6,13 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data:; connect-src 'self' https:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#0B6670">
+<meta name="theme-color" content="#BE3168">
 <title>Rekod Perkembangan Murid</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230B6670'/%3E%3Cpath d='M8 24v-6m8 6V13m8 11V8' stroke='%23FFD15C' stroke-width='5'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23BE3168'/%3E%3Cpath d='M8 24v-6m8 6V13m8 11V8' stroke='%23FFD15C' stroke-width='5'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;800&display=swap">
-<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;800&family=Baloo+2:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="css/app.css?v=3">
 </head>
 <body>
 <div id="app"><p class="muat">Memuatkan…</p></div>
@@ -24,11 +24,17 @@
   <label class="btn">Pilih dari galeri<input type="file" accept="image/*" multiple id="inGaleri"></label>
   <button class="btn lut" id="tutupGambar" type="button">Batal</button>
 </dialog>
+<dialog id="tahniah" aria-labelledby="tajukTahniah">
+  <div id="mekar" aria-hidden="true"></div>
+  <h2 id="tajukTahniah">Tahniah, Cikgu dah isi RPM!</h2>
+  <p id="butirTahniah"></p>
+  <button class="btn utama besar" id="tutupTahniah" type="button">Tutup</button>
+</dialog>
 <noscript>Hidupkan JavaScript untuk menggunakan app ini.</noscript>
-<script src="js/config.js"></script>
-<script src="js/logik.js"></script>
-<script src="js/api.js"></script>
-<script src="js/carta.js"></script>
-<script src="js/app.js"></script>
+<script src="js/config.js?v=3"></script>
+<script src="js/logik.js?v=3"></script>
+<script src="js/api.js?v=3"></script>
+<script src="js/carta.js?v=3"></script>
+<script src="js/app.js?v=3"></script>
 </body>
 </html>
