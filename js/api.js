@@ -12,11 +12,11 @@ window.Api = (function () {
     sesi = d && { token: d.access_token, segar: d.refresh_token, tamat: Date.now() + d.expires_in * 1000, email: d.user.email.toLowerCase() };
     if (sesi) localStorage.setItem(KUNCI, JSON.stringify(sesi)); else localStorage.removeItem(KUNCI);
   }
-  async function auth(laluan, badan, token) {
+  async function auth(laluan, badan, token, kaedah = 'POST') {
     let r;
     try {
       r = await fetch(C.SUPABASE_URL.replace(/\/$/, '') + '/auth/v1/' + laluan, {
-        method: 'POST', headers: { apikey: C.SUPABASE_KEY, 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
+        method: kaedah, headers: { apikey: C.SUPABASE_KEY, 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
         body: JSON.stringify(badan)
       });
     } catch { throw talian(); }
@@ -24,7 +24,7 @@ window.Api = (function () {
     if (r.ok) return d;
     if (r.status === 429) throw ralat('HAD', 'Terlalu banyak cubaan. Tunggu sebentar.');
     if (r.status >= 500) throw ralat('PELAYAN', 'Sistem login tidak dapat dihubungi. Pentadbir perlu menyemak projek Supabase.');
-    throw ralat('LOGIN', 'Email atau kata laluan tidak betul.');
+    throw Object.assign(ralat('LOGIN', 'Email atau kata laluan tidak betul.'), { punca: d.error_code });
   }
   async function token() {
     if (!sesi) throw ralat('LOGIN', 'Sila log masuk.');
@@ -35,6 +35,18 @@ window.Api = (function () {
       throw e;
     }
     return sesi.token;
+  }
+  /** Kata laluan sekarang disahkan dengan log masuk semula sebelum ditukar. */
+  async function tukarKata(lama, baharu) {
+    const email = sesi && sesi.email;
+    if (!email) throw ralat('LOGIN', 'Sila log masuk semula.');
+    try { simpan(await auth('token?grant_type=password', { email, password: lama })); }
+    catch (e) { throw e.kod === 'LOGIN' ? ralat('KATA', 'Kata laluan sekarang tidak betul.') : e; }
+    try { await auth('user', { password: baharu }, sesi.token, 'PUT'); }
+    catch (e) {
+      if (e.kod !== 'LOGIN') throw e;
+      throw ralat('KATA', { weak_password: 'Kata laluan baharu terlalu lemah. Guna yang lebih panjang, dengan huruf dan nombor.', same_password: 'Kata laluan baharu mesti berbeza daripada yang sekarang.' }[e.punca] || 'Kata laluan tidak dapat ditukar. Hubungi pentadbir.');
+    }
   }
   async function panggil(aksi, data) {
     const t = await token();
@@ -51,6 +63,6 @@ window.Api = (function () {
     email: () => sesi && sesi.email,
     login: async (email, password) => simpan(await auth('token?grant_type=password', { email, password })),
     logout() { const t = sesi && sesi.token; simpan(null); if (t) auth('logout', {}, t).catch(() => {}); },
-    panggil
+    tukarKata, panggil
   };
 })();

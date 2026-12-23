@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;800&family=Baloo+2:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/app.css?v=6">
+<link rel="stylesheet" href="css/app.css?v=7">
 </head>
 <body>
 <div id="app"><p class="muat">Memuatkan…</p></div>
@@ -24,6 +24,14 @@
   <label class="btn">Pilih dari galeri<input type="file" accept="image/*" multiple id="inGaleri"></label>
   <button class="btn lut" id="tutupGambar" type="button">Batal</button>
 </dialog>
+<dialog id="kumpulan" aria-labelledby="tajukKumpulan">
+  <h2 id="tajukKumpulan">Gambar kumpulan</h2>
+  <p>Pilih murid yang berkongsi gambar ini.</p>
+  <button class="btn" id="semuaKumpulan" type="button">Pilih semua yang hadir</button>
+  <div id="senaraiKumpulan"></div>
+  <button class="btn utama" id="terusKumpulan" type="button">Pilih murid dahulu</button>
+  <button class="btn lut" id="batalKumpulan" type="button">Batal</button>
+</dialog>
 <dialog id="tahniah" aria-labelledby="tajukTahniah">
   <div id="mekar" aria-hidden="true"></div>
   <h2 id="tajukTahniah">Tahniah, Cikgu dah isi RPM!</h2>
@@ -31,10 +39,11 @@
   <button class="btn utama besar" id="tutupTahniah" type="button">Tutup</button>
 </dialog>
 <noscript>Hidupkan JavaScript untuk menggunakan app ini.</noscript>
-<script src="js/config.js?v=6"></script>
-<script src="js/logik.js?v=6"></script>
-<script src="js/api.js?v=6"></script>
-<script src="js/carta.js?v=6"></script>
-<script src="js/app.js?v=6"></script>
+<script src="js/config.js?v=7"></script>
+<script src="js/logik.js?v=7"></script>
+<script src="js/api.js?v=7"></script>
+<script src="js/carta.js?v=7"></script>
+<script src="js/laporan.js?v=7"></script>
+<script src="js/app.js?v=7"></script>
 </body>
 </html>

@@ -64,7 +64,7 @@
     lamaDahulu(rekod).forEach(r => r.murid.forEach(m => {
       const kunci = JSON.stringify([r.kelas, m.nama, kunciSp(r)]);
       if (m.tp === 'TH' && terkini.has(kunci) && terkini.get(kunci).tp !== 'TH') return;
-      terkini.set(kunci, { nama: m.nama, kelas: r.kelas, sp: r.sp, tp: m.tp, id: r.id });
+      terkini.set(kunci, { nama: m.nama, kelas: r.kelas, sp: r.sp, tp: m.tp, id: r.id, tarikh: r.tarikh, catatan: m.catatan || '', kunciSp: kunciSp(r) });
     }));
     return terkini;
   }
@@ -81,6 +81,42 @@
     return { bilMurid: murid.size, senarai: lamaDahulu(rekod).reverse().filter(r => ikut.has(r.id)).map(r => ({ rekod: r, nama: ikut.get(r.id) })) };
   }
 
+  /** Kod pendek daripada teks SP: "(PKJR) 1.1.2 Menyatakan..." menjadi "PKJR 1.1.2". */
+  function kodSp(sp) {
+    const m = String(sp).match(/^\s*(?:\(([^)]*)\)\s*)?(\d+(?:\s*\.\s*\d+)+)/);
+    return m ? (m[1] ? m[1].trim() + ' ' : '') + m[2].replace(/\s/g, '') : '';
+  }
+
+  /** Setiap SP dalam DSKP bagi satu kelas dan subjek, dengan bilangan murid yang sudah ditaksir. */
+  function liputan(dskp, rekod, { kelas, tingkatan, subjek }) {
+    const bil = new Map();
+    terkiniSemua(rekod.filter(r => r.kelas === kelas && r.subjek === subjek)).forEach(m => {
+      const x = bil.get(m.kunciSp) || { tp: 0, th: 0, tarikh: '' };
+      if (m.tp === 'TH') x.th++; else { x.tp++; if (m.tarikh > x.tarikh) x.tarikh = m.tarikh; }
+      bil.set(m.kunciSp, x);
+    });
+    const item = dskp.filter(d => d[0] === subjek && d[1] === tingkatan).map(([s, t, tajuk, sk, sp]) =>
+      ({ tajuk, sk, sp, ...(bil.get(kunciSp({ subjek: s, tingkatan: t, tajuk, sk, sp })) || { tp: 0, th: 0, tarikh: '' }) }));
+    return { item, siap: item.filter(x => x.tp).length };
+  }
+
+  /** Jadual murid lawan SP untuk laporan. `senaraiKelas` menentukan susunan dan murid tanpa rekod. */
+  function laporan(rekod, tapisan, senaraiKelas) {
+    const dipilih = tapis(rekod, tapisan), sp = new Map(), murid = new Map((senaraiKelas || []).map(n => [n, {}])), guna = {};
+    dipilih.forEach(r => sp.set(kunciSp(r), { kunci: kunciSp(r), tajuk: r.tajuk, sk: r.sk, sp: r.sp }));
+    const senaraiSp = [...sp.values()].sort((a, b) => (a.sp + a.tajuk).localeCompare(b.sp + b.tajuk, 'ms', { numeric: true }));
+    senaraiSp.forEach((x, i) => {
+      const k = kodSp(x.sp) || 'SP' + (i + 1);
+      guna[k] = (guna[k] || 0) + 1;
+      x.kod = guna[k] > 1 ? k + String.fromCharCode(95 + guna[k]) : k; // 1.1.1, 1.1.1a, 1.1.1b
+    });
+    terkiniSemua(dipilih).forEach(m => {
+      if (!murid.has(m.nama)) murid.set(m.nama, {});
+      murid.get(m.nama)[m.kunciSp] = { tp: m.tp, catatan: m.catatan };
+    });
+    return { sp: senaraiSp, murid: [...murid].map(([nama, nilai]) => ({ nama, nilai })) };
+  }
+
   /** Semua pentaksiran seorang murid, dikumpulkan mengikut subjek dan SP. */
   function profilMurid(rekod, kelas, nama) {
     const subjek = new Map();
@@ -91,7 +127,7 @@
       const sp = subjek.get(r.subjek), k = kunciSp(r);
       if (!sp.has(k)) sp.set(k, { tajuk: r.tajuk, sk: r.sk, sp: r.sp, tp: '', sejarah: [] });
       const x = sp.get(k);
-      x.sejarah.unshift({ id: r.id, tarikh: r.tarikh, tp: m.tp, evidens: m.evidens || [] });
+      x.sejarah.unshift({ id: r.id, tarikh: r.tarikh, tp: m.tp, evidens: m.evidens || [], catatan: m.catatan || '' });
       if (m.tp !== 'TH' || !x.tp || x.tp === 'TH') { x.tp = m.tp; x.tarikh = r.tarikh; }
     });
     return [...subjek].sort((a, b) => a[0].localeCompare(b[0])).map(([s, sp]) => ({
@@ -110,5 +146,5 @@
     return h;
   }
 
-  return { HARI, tambahHari, nomborHari, namaHari, tarikhPanjang, tarikhPendek, sekarang, awalMinggu, cariCuti, mingguSekolah, teksMinggu, tetapSemua, belumDiisi, tingkatanKelas, tapis, taburan, thTertunggak, profilMurid };
+  return { HARI, tambahHari, nomborHari, namaHari, tarikhPanjang, tarikhPendek, sekarang, awalMinggu, cariCuti, mingguSekolah, teksMinggu, tetapSemua, belumDiisi, tingkatanKelas, tapis, taburan, thTertunggak, profilMurid, kodSp, liputan, laporan };
 });
