@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data:; connect-src 'self' https:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0B6670">
+<title>Rekod Perkembangan Murid</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230B6670'/%3E%3Cpath d='M8 24v-6m8 6V13m8 11V8' stroke='%23FFD15C' stroke-width='5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app"><p class="muat">Memuatkan…</p></div>
+<div id="makluman" role="status" aria-live="polite"></div>
+<dialog id="pilihGambar" aria-labelledby="tajukGambar">
+  <h2 id="tajukGambar">Evidens</h2>
+  <p id="namaGambar"></p>
+  <label class="btn utama">Guna kamera<input type="file" accept="image/*" capture="environment" id="inKamera"></label>
+  <label class="btn">Pilih dari galeri<input type="file" accept="image/*" multiple id="inGaleri"></label>
+  <button class="btn lut" id="tutupGambar" type="button">Batal</button>
+</dialog>
+<noscript>Hidupkan JavaScript untuk menggunakan app ini.</noscript>
+<script src="js/config.js"></script>
+<script src="js/logik.js"></script>
+<script src="js/api.js"></script>
+<script src="js/carta.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
