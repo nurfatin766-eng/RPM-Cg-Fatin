@@ -21,6 +21,7 @@
 
   let S;
   const mulaS = () => ({ tab: 'utama', guru: null, tetapan: {}, kelas: [], dskp: [], rekod: [], amaran: '', borang: null, buka: false, detail: null, profil: null, jejak: [], semuaTh: false, versi: 1, sub: '', liput: { kelas: '', tingkatan: '', subjek: '', belum: false },
+    akhir: [], akhirPilih: { kelas: '', subjek: '' }, akhirUbah: {}, foto: new Map(),
     tapisRekod: { cari: '', kelas: '', subjek: '', th: false }, tapisan: {}, uji: null, gambar: [], menghantar: false });
   S = mulaS();
 
@@ -74,10 +75,11 @@
     if (S.guru && S.guru.email !== Api.email()) S = mulaS();
     app.className = 'luar'; app.innerHTML = '<p class="muat">Memuatkan data kelas…</p>';
     try {
-      const [m, rekod, dskp] = await Promise.all([Api.panggil('mula'), Api.panggil('senaraiRekod').catch(e => { if (['KONGSI', 'TETAPAN'].includes(e.kod)) return { gagal: e.message }; throw e; }),
-        Api.panggil('dskp').catch(e => { if (['KONGSI', 'DSKP'].includes(e.kod)) return { gagal: e.message }; throw e; })]);
+      const [m, rekod, dskp, akhir] = await Promise.all([Api.panggil('mula'), Api.panggil('senaraiRekod').catch(e => { if (['KONGSI', 'TETAPAN'].includes(e.kod)) return { gagal: e.message }; throw e; }),
+        Api.panggil('dskp').catch(e => { if (['KONGSI', 'DSKP'].includes(e.kod)) return { gagal: e.message }; throw e; }),
+        Api.panggil('senaraiAkhir').catch(e => { if (['AKSI', 'KONGSI', 'TETAPAN'].includes(e.kod)) return []; throw e; })]);
       Object.assign(S, { versi: m.versi || 1, guru: m.guru, tetapan: m.tetapan, kelas: m.kelas, akaunPusat: m.akaunPusat,
-        amaran: [m.amaran, rekod.gagal, dskp.gagal, (m.versi || 1) < 2 && 'Backend masih versi lama, jadi catatan dan gambar kumpulan belum aktif. Pentadbir perlu kemas kini Kod.gs.'].filter(Boolean).join(' '), rekod: rekod.gagal ? [] : rekod, dskp: dskp.gagal ? [] : dskp });
+        amaran: [m.amaran, rekod.gagal, dskp.gagal, (m.versi || 1) < 3 && 'Backend masih versi lama, jadi sebahagian fungsi baharu belum aktif. Pentadbir perlu kemas kini Kod.gs.'].filter(Boolean).join(' '), rekod: rekod.gagal ? [] : rekod, dskp: dskp.gagal ? [] : dskp, akhir });
       if (!S.borang) S.borang = bacaDraf();
       kerangka();
     } catch (e) {
@@ -88,6 +90,7 @@
     }
   }
   function keluar() {
+    if (Object.keys(S.akhirUbah).length && !confirm('TP keseluruhan yang dipilih belum disimpan. Log keluar juga?')) return;
     if ((S.gambar.length || (S.borang && S.borang.murid.some(m => m.gambar.length))) && !confirm('Ada gambar yang belum dihantar dan akan hilang. Log keluar juga?')) return;
     Api.logout(); S = mulaS(); paparLogin('');
   }
@@ -289,7 +292,7 @@
     if (b) b.onclick = () => { if (confirm(`Buang ${S.gambar.length} gambar yang belum dihantar?`)) { S.gambar.splice(0).forEach(x => URL.revokeObjectURL(x.url)); paparGiliran(); } };
   }
   addEventListener('beforeunload', e => {
-    if (S.gambar.length || (S.borang && S.borang.murid.some(m => m.gambar.length)) || (S.detail && S.detail.murid.some(m => m.gambar.length))) e.preventDefault();
+    if (Object.keys(S.akhirUbah).length || S.gambar.length || (S.borang && S.borang.murid.some(m => m.gambar.length)) || (S.detail && S.detail.murid.some(m => m.gambar.length))) e.preventDefault();
   });
 
   /* ---------- Popup tahniah ---------- */
@@ -529,20 +532,95 @@
     };
   }
 
+  const tpAkhir = (kelas, subjek, nama) => (S.akhir.find(a => a.kelas === kelas && a.subjek === subjek && a.nama === nama) || {}).tp || '';
+  const adaDalamSenarai = (kelas, nama) => S.kelas.some(k => k.nama === kelas && k.murid.includes(nama));
+
+  function paparTukar(isi) {
+    const p = S.profil, t = p.tukar, murid = (S.kelas.find(k => k.nama === t.kelas) || {}).murid || [];
+    const bil = (k, n) => S.rekod.filter(r => r.kelas === k && r.murid.some(m => m.nama === n)).length, asal = bil(p.kelas, p.nama), sasar = t.nama ? bil(t.kelas, t.nama) : 0;
+    isi.innerHTML = `<button class="pautan balik" id="balik" type="button">Batal</button><h1>Pindahkan rekod</h1>
+      <p class="petunjuk">${asal} rekod <b>${esc(p.nama)}</b> (${esc(p.kelas)}) akan dipindahkan kepada murid yang dipilih.</p><form id="borangTukar">
+      ${medan('Kelas sekarang', `<select name="kelas">${pilihan(S.kelas.map(k => k.nama), t.kelas, 'Pilih kelas')}</select>`)}
+      ${medan('Nama dalam senarai murid', `<select name="nama"${t.kelas ? '' : ' disabled'}>${pilihan(murid, t.nama, 'Pilih murid')}</select>`, sasar ? `Murid ini sudah ada ${sasar} rekod sendiri. Pastikan ia orang yang sama.` : '')}
+      <button class="btn utama besar" id="simpan">Pindahkan rekod</button></form>`;
+    isi.onclick = e => { if (e.target.id === 'balik') { p.tukar = null; papar(); scrollTo(0, 0); } };
+    isi.onchange = e => { t[e.target.name] = e.target.value; if (e.target.name === 'kelas') t.nama = ''; lukisSemula(e.target.name); };
+    isi.onsubmit = e => {
+      e.preventDefault();
+      if (!t.kelas || !t.nama) return maklum('Pilih kelas dan nama murid dahulu.', 'ralat');
+      if (S.menghantar || S.gambar.length) return maklum('Tunggu gambar habis dihantar dahulu.', 'ralat');
+      if (!confirm(`Pindahkan ${asal} rekod daripada ${p.nama} (${p.kelas}) kepada ${t.nama} (${t.kelas})?${sasar ? `\n\n${t.nama} sudah ada ${sasar} rekod. Selepas digabungkan, rekod dua nama ini tidak boleh diasingkan semula dari app.` : ''}`)) return;
+      const s = S;
+      sibuk($('#simpan'), 'Memindahkan…', async () => {
+        const h = await Api.panggil('tukarMurid', { dariKelas: p.kelas, dariNama: p.nama, keKelas: t.kelas, keNama: t.nama });
+        if (s !== S) return;
+        S.rekod = h.rekod; S.akhir = h.akhir;
+        const baru = { kelas: t.kelas, nama: t.nama };
+        S.jejak.forEach(j => { if (j.profil && j.profil.kelas === p.kelas && j.profil.nama === p.nama) j.profil = baru; });
+        if (S.profil === p) { S.profil = baru; papar(); scrollTo(0, 0); }
+        maklum('Rekod dipindahkan.');
+      });
+    };
+  }
+
+  const HAD_FOTO = 6;
+  function paparLaporanMurid(isi) {
+    const p = S.profil, o = p.laporan, semua = L.profilMurid(S.rekod, p.kelas, p.nama), g = L.gambarSendiri(S.rekod, p.kelas, p.nama);
+    const data = semua.filter(s => !o.subjek || s.subjek === o.subjek), foto = g.senarai.filter(x => !o.subjek || x.subjek === o.subjek).slice(0, HAD_FOTO);
+    const sedia = o.gambar ? foto.filter(x => S.foto.get(x.url)) : [];
+    const nota = [foto.length ? `Paling banyak ${HAD_FOTO} gambar terbaharu.` : 'Tiada gambar milik murid ini sahaja.', g.kumpulan ? 'Gambar kumpulan tidak disertakan kerana ada murid lain di dalamnya.' : ''].filter(Boolean).join(' ');
+    isi.innerHTML = `<div class="tanpaCetak"><button class="pautan balik" id="balik" type="button">Kembali ke profil</button><h1>Laporan murid</h1>
+      ${semua.length > 1 ? medan('Subjek', `<select name="subjek">${pilihan(semua.map(s => s.subjek), o.subjek, 'Semua subjek')}</select>`) : ''}
+      <label class="tanda"><input type="checkbox" name="catatan"${o.catatan ? ' checked' : ''}> Sertakan catatan</label>
+      ${S.versi >= 3 ? `<label class="tanda"><input type="checkbox" name="gambar"${o.gambar ? ' checked' : ''}${foto.length ? '' : ' disabled'}> Sertakan gambar evidens</label><p class="nota">${nota}</p>` : ''}
+      <button class="btn utama besar" id="cetak" type="button"${o.muat ? ' disabled' : ''}>${o.muat ? 'Memuatkan gambar…' : 'Cetak atau simpan PDF'}</button><p class="nota petunjuk">Untuk PDF, pilih "Save as PDF" sebagai pencetak. Semak catatan dan gambar sebelum memberi laporan kepada ibu bapa.</p></div>
+      ${Laporan.murid({ esc, guru: S.guru.nama || S.guru.email, kelas: p.kelas, nama: p.nama, tarikh: L.tarikhPanjang(L.sekarang().tarikh), tarikhPanjang: L.tarikhPanjang, data,
+        akhir: Object.fromEntries(data.map(s => [s.subjek, tpAkhir(p.kelas, s.subjek, p.nama)])), catatan: o.catatan, gambar: sedia.map(x => ({ ...x, src: S.foto.get(x.url) })) })}`;
+    isi.onclick = e => { if (e.target.id === 'balik') { p.laporan = null; papar(); scrollTo(0, 0); } else if (e.target.id === 'cetak') print(); };
+    isi.onchange = async e => {
+      const n = e.target.name; o[n] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; lukisSemula(n);
+      if (!o.gambar || o.muat) return;
+      const s = S, perlu = L.gambarSendiri(S.rekod, p.kelas, p.nama).senarai.filter(x => !o.subjek || x.subjek === o.subjek).slice(0, HAD_FOTO).filter(x => !S.foto.has(x.url));
+      if (!perlu.length) return;
+      o.muat = true; lukisSemula(n);
+      let gagal = 0;
+      for (const x of perlu) {
+        try { const h = await Api.panggil('gambarEvidens', { id: x.id, nama: p.nama, url: x.url }); if (/^image\/(jpeg|png|webp)$/.test(h.jenis)) s.foto.set(x.url, `data:${h.jenis};base64,${h.data}`); }
+        catch (r) { if (r.kod === 'LOGIN') { o.muat = false; return tangani(r); } gagal++; }
+      }
+      o.muat = false;
+      if (s !== S || S.profil !== p || S.tab !== 'rekod' || S.detail || !p.laporan) return;
+      lukisSemula(n);
+      if (gagal) maklum(`${gagal} gambar tidak dapat dimuatkan.`, 'ralat');
+    };
+  }
+
   function paparProfil(isi) {
+    if (S.profil.tukar) return paparTukar(isi);
+    if (S.profil.laporan) return paparLaporanMurid(isi);
     const { kelas, nama } = S.profil, data = L.profilMurid(S.rekod, kelas, nama), item = data.flatMap(s => s.item);
     const bil = t => item.filter(x => x.tp === t).length;
     const lencana = tp => `<b class="lencana ${tp === 'TH' ? 'th' : 'tp' + tp}">${labelTp(tp)}</b>`;
     const gambar = x => x.sejarah.flatMap(h => h.evidens).filter(u => pautanGoogle(u)).map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">Evidens ${i + 1}</a>`).join('');
     isi.innerHTML = `<button class="pautan balik" id="balik" type="button">Kembali</button><section class="profil">${bunga('b1')}<div><h1>${esc(nama)}</h1><p>${esc(kelas)}</p></div></section>
+      ${S.versi >= 3 && item.length && S.kelas.length && !adaDalamSenarai(kelas, nama) ? '<div class="amaran"><p>Nama ini tiada dalam senarai murid sekarang. Jika ejaannya dibetulkan atau murid bertukar kelas, pindahkan rekodnya.</p><button class="btn" id="tukar" type="button">Pindahkan rekod</button></div>' : ''}
+      ${item.length ? '<div class="alat"><button class="btn" id="laporanMurid" type="button">Cetak laporan murid</button></div>' : ''}
       ${!item.length ? '<p class="kosong">Murid ini belum ada RPM.</p>' : `<p class="rumusan"><b>${item.length - bil('TH')}</b> SP sudah ada TP${bil('TH') ? `, <b>${bil('TH')}</b> masih TH` : ''}.</p>
       <ul class="kira">${TP.filter(bil).map(t => `<li>${lencana(t)} ${bil(t)} SP</li>`).join('')}</ul>
-      ${data.map(s => `<h2>${esc(s.subjek)}</h2><ul class="capai">${s.item.map(x => `<li>${lencana(x.tp)}<div><p>${esc(x.sp)}</p><small>${esc(x.tajuk)}</small>
+      ${data.map(s => `<h2>${esc(s.subjek)}</h2>${tpAkhir(kelas, s.subjek, nama) ? `<p class="akhirMurid">TP keseluruhan ${lencana(tpAkhir(kelas, s.subjek, nama))}</p>` : ''}<ul class="capai">${s.item.map(x => `<li>${lencana(x.tp)}<div><p>${esc(x.sp)}</p><small>${esc(x.tajuk)}</small>
         <p class="lalu">${x.sejarah.map(h => `<button type="button" class="pautan" data-buka="${esc(h.id)}">${labelTp(h.tp)}, ${L.tarikhPanjang(h.tarikh)}</button>`).join('')}</p>
         ${x.sejarah.filter(h => h.catatan).map(h => `<p class="catatan">${esc(h.catatan)}</p>`).join('')}
         ${gambar(x) ? `<div class="evidens">${gambar(x)}</div>` : ''}</div></li>`).join('')}</ul>`).join('')}
       <p class="nota">Tekan tarikh untuk membuka rekod asal.</p>`}`;
-    isi.onclick = e => { if (e.target.id === 'balik') kembali(); else bukaKad(e); };
+    isi.onclick = e => {
+      if (e.target.id === 'balik') return kembali();
+      if (e.target.id === 'laporanMurid') S.profil.laporan = { subjek: '', catatan: true, gambar: false, muat: false };
+      else if (e.target.id === 'tukar') {
+        const lain = S.kelas.find(k => k.nama !== kelas && k.murid.includes(nama)); // nama sama dalam kelas lain: berkemungkinan bertukar kelas
+        S.profil.tukar = lain ? { kelas: lain.nama, nama } : { kelas: S.kelas.some(k => k.nama === kelas) ? kelas : '', nama: '' };
+      } else return bukaKad(e);
+      papar(); scrollTo(0, 0);
+    };
   }
   function padamRekod(btn, r) {
     if (S.menghantar) return maklum('Tunggu gambar habis dihantar dahulu.', 'ralat');
@@ -577,14 +655,75 @@
       lukisSemula(n);
     };
   }
+  function paparAkhir(isi) {
+    const t = S.akhirPilih, kelas = unik(S.rekod.map(r => r.kelas)).sort(); if (!kelas.includes(t.kelas)) t.kelas = '';
+    const subjek = unik(S.rekod.filter(r => r.kelas === t.kelas).map(r => r.subjek)).sort(); if (!subjek.includes(t.subjek)) t.subjek = subjek.length === 1 ? subjek[0] : '';
+    const sedia = t.kelas && t.subjek, murid = sedia ? L.cadangAkhir(S.rekod, t, (S.kelas.find(k => k.nama === t.kelas) || {}).murid) : [];
+    const kunci = n => JSON.stringify([t.kelas, t.subjek, n]), pilih = n => S.akhirUbah[kunci(n)] ?? tpAkhir(t.kelas, t.subjek, n);
+    const set = (n, tp) => { if (tp === tpAkhir(t.kelas, t.subjek, n)) delete S.akhirUbah[kunci(n)]; else S.akhirUbah[kunci(n)] = tp; };
+    const ubahan = () => murid.filter(m => kunci(m.nama) in S.akhirUbah);
+    const baris = (m, i) => { const p = pilih(m.nama), kira = TP.filter(x => m.bil[x]).map(x => `TP${x}: ${m.bil[x]}`).concat(m.th ? 'TH: ' + m.th : []).join(', ');
+      return `<li data-i="${i}" class="${p ? '' : 'belum'}"><div class="atas"><p id="nm${i}"><span>${i + 1}.</span> ${butangProfil(t.kelas, m.nama)}</p>${m.cadangan ? `<small>Cadangan TP${m.cadangan}</small>` : ''}</div>
+        <div class="pilih enam" role="group" aria-labelledby="nm${i}">${TP.slice(0, 6).map(x => `<button type="button" data-tp="${x}" class="b-tp${x}${x === m.cadangan ? ' cadang' : ''}" aria-pressed="${p === x}">TP${x}</button>`).join('')}</div>
+        <small>${kira ? 'Bilangan SP. ' + kira : 'Belum ada RPM'}</small></li>`; };
+    isi.innerHTML = `<button class="pautan balik" id="balik" type="button">Kembali ke Analisis</button><h1>TP keseluruhan</h1><div class="dua">
+      ${medan('Kelas', `<select name="kelas">${pilihan(kelas, t.kelas, 'Pilih kelas')}</select>`)}${medan('Subjek', `<select name="subjek"${subjek.length ? '' : ' disabled'}>${pilihan(subjek, t.subjek, 'Pilih subjek')}</select>`)}</div>
+      ${!sedia ? '<p class="kosong">Pilih kelas dan subjek untuk menetapkan TP akhir setiap murid.</p>' : `<p class="nota petunjuk">Cadangan ialah TP paling kerap antara SP. Jika seri, TP yang lebih baharu dipilih. Keputusan akhir di tangan guru.</p>
+      <div class="alat"><button class="btn" id="ikutCadangan" type="button">Guna cadangan</button><button class="btn" id="salin" type="button">Salin senarai</button></div>
+      <ol class="murid">${murid.map(baris).join('')}</ol><div class="bar"><span id="ubah"></span><button class="btn utama" id="simpan" type="button">Simpan TP akhir</button></div>`}`;
+    if (sedia) murid.forEach(m => { if (kunci(m.nama) in S.akhirUbah && pilih(m.nama) === tpAkhir(t.kelas, t.subjek, m.nama)) delete S.akhirUbah[kunci(m.nama)]; });
+    const semak = () => { const n = ubahan().length, ada = murid.filter(m => pilih(m.nama)).length; $('#simpan').disabled = !n; $('#ubah').textContent = `${ada} daripada ${murid.length} murid ditetapkan${n ? `, ${n} belum disimpan` : ''}`; };
+    if (sedia) semak();
+    isi.onchange = e => { t[e.target.name] = e.target.value; lukisSemula(e.target.name); };
+    isi.onclick = async e => {
+      const li = e.target.closest('.murid li'), tp = e.target.closest('[data-tp]');
+      if (e.target.id === 'balik') { S.sub = ''; papar(); scrollTo(0, 0); }
+      else if (tp) {
+        const i = +li.dataset.i, n = murid[i].nama; set(n, pilih(n) === tp.dataset.tp ? '' : tp.dataset.tp);
+        li.outerHTML = baris(murid[i], i); $(`.murid [data-i="${i}"] [data-tp="${tp.dataset.tp}"]`).focus(); semak();
+      } else if (e.target.id === 'ikutCadangan') {
+        const kosong = murid.filter(m => !pilih(m.nama) && m.cadangan);
+        kosong.forEach(m => set(m.nama, m.cadangan));
+        if (kosong.length) lukisSemula('kelas');
+        maklum(kosong.length ? `Cadangan diisi untuk ${kosong.length} murid. Semak, kemudian simpan.` : 'Tiada murid yang masih kosong dan ada cadangan.');
+      } else if (e.target.id === 'salin') {
+        if (ubahan().length) return maklum('Simpan TP akhir dahulu sebelum menyalin.', 'ralat');
+        if (!murid.some(m => pilih(m.nama))) return maklum('Belum ada TP akhir untuk disalin.', 'ralat');
+        try { await navigator.clipboard.writeText(murid.map(m => m.nama + '\t' + (pilih(m.nama) && 'TP' + pilih(m.nama))).join('\n')); maklum('Senarai disalin. Tampal terus ke dalam Sheet atau Excel.'); }
+        catch { maklum('Senarai tidak dapat disalin pada peranti ini.', 'ralat'); }
+      } else if (e.target.id === 'simpan') {
+        const s = S, hantar = ubahan().map(m => ({ nama: m.nama, tp: pilih(m.nama) }));
+        sibuk(e.target, 'Menyimpan…', async () => {
+          const h = await Api.panggil('simpanAkhir', { kelas: t.kelas, subjek: t.subjek, murid: hantar });
+          if (s !== S) return;
+          S.akhir = h; hantar.forEach(m => { delete S.akhirUbah[kunci(m.nama)]; });
+          if (S.tab === 'analisis' && S.sub === 'akhir') setTimeout(() => lukisSemula('kelas'));
+          maklum('TP keseluruhan disimpan.');
+        });
+      } else klikProfil(e);
+    };
+  }
+
+  function paparBimbingan(isi) {
+    const t = S.tapisan, medanTapis = tapisan(t), d = L.bimbingan(S.rekod, t);
+    isi.innerHTML = `<button class="pautan balik" id="balik" type="button">Kembali ke Analisis</button><h1>Murid perlu bimbingan</h1><div class="tapis">${medanTapis}</div>
+      ${!d.bilMurid ? `<p class="kosong">${S.rekod.length ? 'Tiada murid TP1 atau TP2 dalam pilihan ini.' : 'Belum ada rekod. Mulakan dengan Tambah RPM dalam tab Pengisian.'}</p>` : `<p class="rumusan"><b>${d.bilMurid}</b> murid masih TP1 atau TP2 dalam <b>${unik(d.senarai.map(x => x.subjek + x.tajuk + x.sp)).length}</b> SP.</p>
+      <ul class="bimbing">${d.senarai.map(x => `<li><p class="kepala"><b>${esc(x.kelas)}</b> ${esc(x.subjek)}</p><p>${esc(x.sp)}</p><ul>${x.murid.map(m => `<li><b class="lencana tp${m.tp}">TP${m.tp}</b><div>${butangProfil(x.kelas, m.nama)}${m.catatan ? `<small>${esc(m.catatan)}</small>` : ''}</div></li>`).join('')}</ul></li>`).join('')}</ul>
+      <p class="nota">Berdasarkan TP terkini. Murid keluar dari senarai ini apabila mendapat TP3 atau lebih untuk SP yang sama.</p>`}`;
+    isi.onclick = e => { if (e.target.id === 'balik') { S.sub = ''; papar(); scrollTo(0, 0); } else klikProfil(e); };
+    isi.onchange = e => { t[e.target.name] = e.target.value; lukisSemula(e.target.name); };
+  }
+
   const tajukAsal = document.title;
-  addEventListener('beforeprint', () => { if (S.sub === 'laporan') document.title = `RPM ${S.tapisan.kelas} ${S.tapisan.subjek} ${L.sekarang().tarikh}`; }); // nama fail PDF
+  addEventListener('beforeprint', () => { if (S.tab === 'analisis' && S.sub === 'laporan') document.title = `RPM ${S.tapisan.kelas} ${S.tapisan.subjek} ${L.sekarang().tarikh}`; }); // nama fail PDF
+  addEventListener('beforeprint', () => { if (S.tab === 'rekod' && S.profil && S.profil.laporan) document.title = `RPM ${S.profil.nama} ${S.profil.kelas} ${L.sekarang().tarikh}`; });
   addEventListener('afterprint', () => { document.title = tajukAsal; });
   function paparLaporan(isi) {
     const t = S.tapisan, medanTapis = tapisan(t), sedia = t.kelas && t.subjek, d = sedia && L.taburan(S.rekod, t);
     isi.innerHTML = `<div class="tanpaCetak"><button class="pautan balik" id="balik" type="button">Kembali ke Analisis</button><h1>Laporan kelas</h1><div class="tapis">${medanTapis}</div>
       ${sedia ? '<button class="btn utama besar" id="cetak" type="button">Cetak atau simpan PDF</button><p class="nota petunjuk">Untuk PDF, pilih "Save as PDF" sebagai pencetak.</p>' : '<p class="kosong">Pilih subjek dan kelas untuk menyediakan laporan.</p>'}</div>
       ${sedia ? Laporan.kertas({ esc, guru: S.guru.nama || S.guru.email, kelas: t.kelas, subjek: t.subjek, tapisan: t, tarikh: L.tarikhPanjang(L.sekarang().tarikh), taburan: d, graf: Carta.bar(d),
+        akhir: Object.fromEntries(S.akhir.filter(a => a.kelas === t.kelas && a.subjek === t.subjek).map(a => [a.nama, a.tp])),
         data: L.laporan(S.rekod, t, (S.kelas.find(k => k.nama === t.kelas) || {}).murid) }) : ''}`;
     isi.onclick = e => { if (e.target.id === 'balik') { S.sub = ''; papar(); scrollTo(0, 0); } else if (e.target.id === 'cetak') print(); };
     isi.onchange = e => { t[e.target.name] = e.target.value; lukisSemula(e.target.name); };
@@ -592,10 +731,12 @@
   function paparAnalisis(isi) {
     if (S.sub === 'liputan') return paparLiputan(isi);
     if (S.sub === 'laporan') return paparLaporan(isi);
+    if (S.sub === 'akhir') return paparAkhir(isi);
+    if (S.sub === 'bimbing') return paparBimbingan(isi);
     const t = S.tapisan, medanTapis = tapisan(t);
     const d = L.taburan(S.rekod, t);
     const senarai = [...TP].reverse().filter(x => (d.senarai[x] || []).length).map(x => `<tr><th scope="row"><i class="${x === 'TH' ? 'th' : 'tp' + x}"></i>${labelTp(x)}</th><td>${d.senarai[x].length}</td><td>${d.senarai[x].slice().sort((a, b) => a.nama.localeCompare(b.nama)).map(m => butangProfil(m.kelas, m.nama) + (t.kelas ? '' : ` (${esc(m.kelas)})`) + (d.unit === 'pentaksiran' ? ` ${esc(L.kodSp(m.sp))}` : '')).join('; ')}</td></tr>`).join('');
-    isi.innerHTML = `<h1>Analisis RPM</h1><div class="alat"><button class="btn" type="button" data-sub="liputan">Liputan DSKP</button><button class="btn" type="button" data-sub="laporan">Cetak laporan</button></div><div class="tapis">${medanTapis}</div>
+    isi.innerHTML = `<h1>Analisis RPM</h1><div class="alat"><button class="btn" type="button" data-sub="liputan">Liputan DSKP</button><button class="btn" type="button" data-sub="laporan">Cetak laporan</button>${S.versi >= 3 ? '<button class="btn" type="button" data-sub="akhir">TP keseluruhan</button>' : ''}<button class="btn" type="button" data-sub="bimbing">Perlu bimbingan</button></div><div class="tapis">${medanTapis}</div>
       ${!S.rekod.length ? '<p class="kosong">Belum ada rekod untuk dianalisis. Mulakan dengan Tambah RPM dalam tab Pengisian.</p>' : `
       <p class="rumusan"><b>${d.jumlah}</b> ${d.unit} ada TP${d.th ? `, <b>${d.th}</b> masih TH dan tidak dikira dalam graf` : ''}.</p>
       ${d.jumlah ? `<div class="carta"><figure><figcaption>Bilangan ${d.unit} mengikut TP</figcaption>${Carta.bar(d)}</figure><figure><figcaption>Peratus mengikut TP</figcaption>${Carta.pai(d)}</figure></div>` : ''}
@@ -625,12 +766,16 @@
       else if (berubah) maklum(`Senarai murid dikemas kini: ${m.kelas.reduce((n, k) => n + k.murid.length, 0)} murid.`);
     } catch (e) { tangani(e); }
   });
+  function bahagianTiada() {
+    const x = S.versi >= 3 && S.kelas.length ? L.tiadaSenarai(S.rekod, S.kelas) : [];
+    return !x.length ? '' : `<details><summary>${x.length} nama dalam rekod tiada dalam senarai murid</summary><p class="nota">Buka nama untuk memindahkan rekodnya kepada ejaan atau kelas baharu. Biarkan jika murid sudah berpindah sekolah.</p><div class="orang">${x.map(m => butangProfil(m.kelas, m.nama, `${m.nama} (${m.kelas})`)).join('')}</div></details>`;
+  }
   function paparTetapan(isi) {
     const t = S.tetapan;
     isi.innerHTML = `<h1>Tetapan</h1><form id="tetapan"><section><h2>Google Sheet dan Drive</h2>
       <p>Kongsi setiap Sheet dan folder sebagai <b>Editor</b> dengan <b class="akaun">${esc(S.akaunPusat || 'akaun pusat')}</b>, kemudian tampal pautannya.</p>
       ${medan('Senarai murid (Google Sheet)', `<input name="murid" inputmode="url" value="${esc(t.murid)}">`, 'Perlu ada lajur Nama dan Kelas.')}
-      ${butangBuka('murid', 'Buka senarai murid', t.murid)}
+      ${butangBuka('murid', 'Buka senarai murid', t.murid)}${bahagianTiada()}
       ${medan('Simpanan rekod (Google Sheet)', `<input name="rekod" inputmode="url" value="${esc(t.rekod)}">`, 'Guna Sheet kosong. Tab Rekod dicipta sendiri.')}
       ${butangBuka('rekod', 'Buka Sheet rekod', t.rekod)}
       ${medan('Folder evidens (Google Drive)', `<input name="folder" inputmode="url" value="${esc(t.folder)}">`, 'Folder subjek, kelas dan hari dicipta sendiri di dalamnya.')}
@@ -653,6 +798,7 @@
       a.hidden = !u; if (u) a.href = u; else a.removeAttribute('href');
     };
     isi.onclick = e => {
+      if (klikProfil(e)) return;
       if (e.target.closest('.buka[data-untuk="murid"]')) semakMurid = true;
       if (e.target.id === 'tambahCuti') { $('#cuti').insertAdjacentHTML('beforeend', barisCuti({ nama: '', mula: '', tamat: '' })); $('#cuti li:last-child input').focus(); }
       else if (e.target.closest('[data-buangcuti]')) e.target.closest('li').remove();
@@ -668,9 +814,9 @@
       const d = { murid: f.murid.value, rekod: f.rekod.value, folder: f.folder.value, tarikhMula: f.tarikhMula.value, hariMula: +f.hariMula.value, cuti };
       sibuk($('#simpan'), 'Menyimpan dan menguji…', async () => {
         const baru = await Api.panggil('simpanTetapan', d), uji = await Api.panggil('uji'), m = await Api.panggil('mula');
-        const rekod = uji[1].ok ? await Api.panggil('senaraiRekod') : [];
+        const rekod = uji[1].ok ? await Api.panggil('senaraiRekod') : [], akhir = uji[1].ok && (m.versi || 1) >= 3 ? await Api.panggil('senaraiAkhir') : [];
         if (s !== S) return;
-        Object.assign(S, { tetapan: baru, uji, kelas: m.kelas, amaran: m.amaran, rekod });
+        Object.assign(S, { tetapan: baru, uji, kelas: m.kelas, amaran: m.amaran, rekod, akhir });
         if (S.tab === 'tetapan') { papar(); $('#uji').scrollIntoView({ block: 'center' }); }
         maklum(uji.every(u => u.ok) ? 'Tetapan disimpan. Semua sambungan berjaya.' : 'Tetapan disimpan, tetapi ada sambungan yang gagal.', uji.every(u => u.ok) ? '' : 'ralat');
       });

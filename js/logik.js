@@ -117,6 +117,56 @@
     return { sp: senaraiSp, murid: [...murid].map(([nama, nilai]) => ({ nama, nilai })) };
   }
 
+  /** Cadangan TP keseluruhan: TP paling kerap antara SP; jika seri, yang ditaksir paling baharu. */
+  function cadangAkhir(rekod, { kelas, subjek }, senaraiKelas) {
+    const murid = new Map((senaraiKelas || []).map(n => [n, { nama: n, bil: {}, th: 0, baharu: {} }]));
+    terkiniSemua(tapis(rekod, { kelas, subjek })).forEach(m => {
+      if (!murid.has(m.nama)) murid.set(m.nama, { nama: m.nama, bil: {}, th: 0, baharu: {} });
+      const x = murid.get(m.nama);
+      if (m.tp === 'TH') { x.th++; return; }
+      x.bil[m.tp] = (x.bil[m.tp] || 0) + 1;
+      if (m.tarikh > (x.baharu[m.tp] || '')) x.baharu[m.tp] = m.tarikh;
+    });
+    return [...murid.values()].map(({ nama, bil, th, baharu }) => ({
+      nama, bil, th, cadangan: Object.keys(bil).sort((a, b) => bil[b] - bil[a] || baharu[b].localeCompare(baharu[a]) || b - a)[0] || ''
+    }));
+  }
+
+  /** Murid yang TP terkininya 1 atau 2, dikumpulkan mengikut kelas dan SP. Kumpulan paling ramai dahulu. */
+  function bimbingan(rekod, tapisan) {
+    const dipilih = tapis(rekod, tapisan || {}), info = new Map(dipilih.map(r => [kunciSp(r), r])), kump = new Map(), murid = new Set();
+    terkiniSemua(dipilih).forEach(m => {
+      if (m.tp !== '1' && m.tp !== '2') return;
+      murid.add(JSON.stringify([m.kelas, m.nama]));
+      const k = JSON.stringify([m.kelas, m.kunciSp]), r = info.get(m.kunciSp);
+      if (!kump.has(k)) kump.set(k, { kelas: m.kelas, subjek: r.subjek, tajuk: r.tajuk, sp: r.sp, murid: [] });
+      kump.get(k).murid.push({ nama: m.nama, tp: m.tp, catatan: m.catatan, tarikh: m.tarikh });
+    });
+    const senarai = [...kump.values()].sort((a, b) => b.murid.length - a.murid.length || a.kelas.localeCompare(b.kelas) || a.sp.localeCompare(b.sp, 'ms', { numeric: true }));
+    senarai.forEach(x => x.murid.sort((a, b) => a.tp - b.tp || a.nama.localeCompare(b.nama)));
+    return { bilMurid: murid.size, senarai };
+  }
+
+  /** Nama dalam rekod yang tiada dalam senarai murid semasa. */
+  function tiadaSenarai(rekod, kelas) {
+    const ada = new Set(kelas.flatMap(k => k.murid.map(n => JSON.stringify([k.nama, n])))), hasil = new Map();
+    rekod.forEach(r => r.murid.forEach(m => { const k = JSON.stringify([r.kelas, m.nama]); if (!ada.has(k)) hasil.set(k, { kelas: r.kelas, nama: m.nama }); }));
+    return [...hasil.values()].sort((a, b) => (a.kelas + a.nama).localeCompare(b.kelas + b.nama));
+  }
+
+  /** Gambar evidens milik seorang murid sahaja, terbaharu dahulu. Gambar yang dikongsi dengan murid lain dikira tetapi tidak disenaraikan. */
+  function gambarSendiri(rekod, kelas, nama) {
+    const pemilik = new Map(), senarai = [], lihat = new Set();
+    let kumpulan = 0;
+    rekod.forEach(r => r.murid.forEach(m => (m.evidens || []).forEach(u => pemilik.set(u, (pemilik.get(u) || new Set()).add(JSON.stringify([r.kelas, m.nama]))))));
+    lamaDahulu(rekod).reverse().filter(r => r.kelas === kelas).forEach(r => r.murid.filter(m => m.nama === nama).forEach(m => (m.evidens || []).forEach(url => {
+      if (lihat.has(url)) return;
+      lihat.add(url);
+      if (pemilik.get(url).size > 1) kumpulan++; else senarai.push({ id: r.id, url, tarikh: r.tarikh, subjek: r.subjek, sp: r.sp });
+    })));
+    return { senarai, kumpulan };
+  }
+
   /** Semua pentaksiran seorang murid, dikumpulkan mengikut subjek dan SP. */
   function profilMurid(rekod, kelas, nama) {
     const subjek = new Map();
@@ -146,5 +196,5 @@
     return h;
   }
 
-  return { HARI, tambahHari, nomborHari, namaHari, tarikhPanjang, tarikhPendek, sekarang, awalMinggu, cariCuti, mingguSekolah, teksMinggu, tetapSemua, belumDiisi, tingkatanKelas, tapis, taburan, thTertunggak, profilMurid, kodSp, liputan, laporan };
+  return { HARI, tambahHari, nomborHari, namaHari, tarikhPanjang, tarikhPendek, sekarang, awalMinggu, cariCuti, mingguSekolah, teksMinggu, tetapSemua, belumDiisi, tingkatanKelas, tapis, taburan, thTertunggak, profilMurid, kodSp, liputan, laporan, cadangAkhir, bimbingan, tiadaSenarai, gambarSendiri };
 });
