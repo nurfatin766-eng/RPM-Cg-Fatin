@@ -99,7 +99,7 @@ nav button:focus-visible { outline-offset: -4px; }
 
 /* Rekod */
 .tapis { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; }
-.p-rekod .tapis > :first-child, .p-analisis .tapis > :nth-child(3), .tanda { grid-column: 1 / -1; }
+.tapis > :nth-child(3), .tapis > :nth-child(6), .tanda { grid-column: 1 / -1; }
 .tanda { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 12px; }
 .tanda input { width: 22px; height: 22px; accent-color: var(--turkois); }
 .senarai button { display: grid; gap: 4px; width: 100%; padding: 14px 0; border: 0; border-top: 1px solid var(--garis); background: none; text-align: left; }

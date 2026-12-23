@@ -324,6 +324,17 @@
     S.rekod = [r, ...S.rekod.filter(x => x.id !== r.id)].sort((a, b) => (b.tarikh + b.masa).localeCompare(a.tarikh + a.masa));
   }
 
+  /** Senarai pilihan bertapis: setiap medan hanya menunjukkan nilai yang ada dalam pilihan sebelumnya. */
+  function tapisan(t) {
+    const nama = { subjek: ['Subjek', 'Semua subjek'], kelas: ['Kelas', 'Semua kelas'], tajuk: ['Tajuk', 'Semua tajuk'], sk: ['SK', 'Semua SK'], sp: ['SP', 'Semua SP'] }, had = {};
+    return Object.keys(nama).map(k => {
+      const opt = unik(L.tapis(S.rekod, had).map(r => r[k])).sort((a, b) => a.localeCompare(b, 'ms', { numeric: true }));
+      if (t[k] && !opt.includes(t[k])) t[k] = '';
+      had[k] = t[k];
+      return medan(nama[k][0], `<select name="${k}">${pilihan(opt, t[k], nama[k][1])}</select>`);
+    }).join('');
+  }
+
   /* ---------- 3. Rekod ---------- */
   const bilTh = r => r.murid.filter(m => m.tp === 'TH').length;
   function kad(r) {
@@ -339,18 +350,22 @@
   function paparRekod(isi) {
     if (S.detail) return paparDetail(isi);
     const t = S.tapisRekod;
-    isi.innerHTML = `<h1>Rekod RPM</h1><div class="tapis">${medan('Cari', `<input type="search" name="cari" value="${esc(t.cari)}" placeholder="Nama murid, tajuk, SK atau SP">`)}
-      ${medan('Kelas', `<select name="kelas">${pilihan(unik(S.rekod.map(r => r.kelas)).sort(), t.kelas, 'Semua kelas')}</select>`)}
-      ${medan('Subjek', `<select name="subjek">${pilihan(unik(S.rekod.map(r => r.subjek)).sort(), t.subjek, 'Semua subjek')}</select>`)}
+    isi.innerHTML = `<h1>Rekod RPM</h1><div class="tapis">${tapisan(t)}
+      ${medan('Nama murid', `<input type="search" name="cari" value="${esc(t.cari)}" placeholder="Cari nama murid">`)}
       <label class="tanda"><input type="checkbox" name="th"${t.th ? ' checked' : ''}> Ada murid TH sahaja</label></div><div id="hasil"></div>`;
     const lukis = () => {
       const q = t.cari.trim().toLowerCase();
-      const h = S.rekod.filter(r => (!t.kelas || r.kelas === t.kelas) && (!t.subjek || r.subjek === t.subjek) && (!t.th || bilTh(r)) &&
-        (!q || [r.tajuk, r.sk, r.sp, r.kelas, r.subjek, ...r.murid.map(m => m.nama)].some(x => x.toLowerCase().includes(q))));
+      const h = L.tapis(S.rekod, t).filter(r => (!t.th || bilTh(r)) &&
+        (!q || r.murid.some(m => m.nama.toLowerCase().includes(q))));
       $('#hasil').innerHTML = h.length ? `<ul class="senarai">${h.map(kad).join('')}</ul>` : `<p class="kosong">${S.rekod.length ? 'Tiada rekod yang sepadan. Kurangkan tapisan.' : 'Belum ada rekod. Mulakan dengan Tambah RPM dalam tab Pengisian.'}</p>`;
     };
     lukis();
-    isi.oninput = e => { const n = e.target.name; if (n) { t[n] = n === 'th' ? e.target.checked : e.target.value; lukis(); } };
+    isi.oninput = e => { const n = e.target.name; if (n === 'cari') { t.cari = e.target.value; lukis(); } };
+    isi.onchange = e => {
+      const n = e.target.name;
+      if (n === 'th') { t.th = e.target.checked; lukis(); }
+      else if (n && n !== 'cari') { t[n] = e.target.value; papar(); $(`[name="${n}"]`).focus(); }
+    };
     isi.onclick = bukaKad;
   }
   function paparDetail(isi) {
@@ -379,16 +394,10 @@
 
   /* ---------- 4. Analisis ---------- */
   function paparAnalisis(isi) {
-    const t = S.tapisan, urutan = ['subjek', 'kelas', 'tajuk', 'sk', 'sp'], nama = { subjek: ['Subjek', 'Semua subjek'], kelas: ['Kelas', 'Semua kelas'], tajuk: ['Tajuk', 'Semua tajuk'], sk: ['SK', 'Semua SK'], sp: ['SP', 'Semua SP'] };
-    const opt = {}, had = {};
-    urutan.forEach(k => {
-      opt[k] = unik(L.tapis(S.rekod, had).map(r => r[k])).sort((a, b) => a.localeCompare(b, 'ms', { numeric: true }));
-      if (t[k] && !opt[k].includes(t[k])) t[k] = '';
-      had[k] = t[k];
-    });
+    const t = S.tapisan, medanTapis = tapisan(t);
     const d = L.taburan(S.rekod, t);
     const senarai = [...TP].reverse().filter(x => (d.senarai[x] || []).length).map(x => `<tr><th scope="row"><i class="${x === 'TH' ? 'th' : 'tp' + x}"></i>${labelTp(x)}</th><td>${d.senarai[x].length}</td><td>${d.senarai[x].slice().sort((a, b) => a.nama.localeCompare(b.nama)).map(m => esc(m.nama) + (t.kelas ? '' : ` (${esc(m.kelas)})`) + (d.unit === 'pentaksiran' ? ` ${esc((m.sp.match(/\d[\d. ]*\d/) || [''])[0])}` : '')).join('; ')}</td></tr>`).join('');
-    isi.innerHTML = `<h1>Analisis RPM</h1><div class="tapis">${urutan.map(k => medan(nama[k][0], `<select name="${k}">${pilihan(opt[k], t[k], nama[k][1])}</select>`)).join('')}</div>
+    isi.innerHTML = `<h1>Analisis RPM</h1><div class="tapis">${medanTapis}</div>
       ${!S.rekod.length ? '<p class="kosong">Belum ada rekod untuk dianalisis. Mulakan dengan Tambah RPM dalam tab Pengisian.</p>' : `
       <p class="rumusan"><b>${d.jumlah}</b> ${d.unit} ada TP${d.th ? `, <b>${d.th}</b> masih TH dan tidak dikira dalam graf` : ''}.</p>
       ${d.jumlah ? `<div class="carta"><figure><figcaption>Bilangan ${d.unit} mengikut TP</figcaption>${Carta.bar(d)}</figure><figure><figcaption>Peratus mengikut TP</figcaption>${Carta.pai(d)}</figure></div>` : ''}
