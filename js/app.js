@@ -396,12 +396,14 @@
     const r = S.detail;
     isi.innerHTML = `<button class="pautan balik" id="balik" type="button">Kembali ke senarai</button><h1>${esc(r.kelas)} ${esc(r.subjek)}</h1>
       <dl><dt>Tarikh</dt><dd>${esc(r.hari)}, ${L.tarikhPanjang(r.tarikh)}, ${esc(r.masa)}${r.minggu ? `, ${esc(r.minggu)}` : ''}</dd><dt>Tajuk</dt><dd>${esc(r.tajuk)}</dd><dt>SK</dt><dd>${esc(r.sk)}</dd><dt>SP</dt><dd>${esc(r.sp)}</dd></dl>
-      <ol class="murid tandaTh">${r.murid.map(barisMurid).join('')}</ol><div class="bar"><span id="ubah"></span><button class="btn utama" id="simpan" type="button" disabled>Simpan perubahan</button></div>`;
+      <ol class="murid tandaTh">${r.murid.map(barisMurid).join('')}</ol><div class="bar"><span id="ubah"></span><button class="btn utama" id="simpan" type="button" disabled>Simpan perubahan</button></div>
+      <button class="btn padam" id="padam" type="button">Padam rekod ini</button>`;
     const asal = () => S.rekod.find(x => x.id === r.id);
     const beza = () => { const a = asal(); return r.murid.filter((m, i) => m.tp !== a.murid[i].tp || m.gambar.length).length; };
     const semak = () => { const n = beza(); $('#simpan').disabled = !n; $('#ubah').textContent = n ? `${n} murid diubah` : ''; };
     isi.onclick = e => {
       if (e.target.id === 'balik') { if (!beza() || confirm('Tinggalkan rekod ini? Perubahan belum disimpan.')) { S.detail = null; papar(); } }
+      else if (e.target.id === 'padam') padamRekod(e.target, r);
       else if (e.target.id === 'simpan') {
         if (tandaBelum(r.murid)) return;
         const s = S;
@@ -414,6 +416,20 @@
         });
       } else klikMurid(e, r, semak);
     };
+  }
+
+  function padamRekod(btn, r) {
+    if (S.menghantar) return maklum('Tunggu gambar habis dihantar dahulu.', 'ralat');
+    const n = r.murid.reduce((j, m) => j + (m.evidens || []).length, 0), s = S;
+    if (!confirm(`Padam rekod ${r.kelas} ${r.subjek}, ${L.tarikhPanjang(r.tarikh)}?\n\nTP untuk ${r.murid.length} murid akan dipadam${n ? ` dan ${n} gambar dipindahkan ke Trash Google Drive` : ''}. Rekod ini tidak boleh dikembalikan dari app.`)) return;
+    sibuk(btn, 'Memadam…', async () => {
+      const h = await Api.panggil('padamRekod', { id: r.id });
+      if (s !== S) return;
+      S.rekod = S.rekod.filter(x => x.id !== r.id);
+      S.gambar = S.gambar.filter(g => g.rekod !== r.id); paparGiliran();
+      if (S.detail === r) { S.detail = null; papar(); scrollTo(0, 0); }
+      maklum(h.gambarGagal ? `Rekod dipadam, tetapi ${h.gambarGagal} gambar perlu dibuang sendiri dalam Drive.` : 'Rekod dipadam.', h.gambarGagal ? 'ralat' : '');
+    });
   }
 
   /* ---------- 4. Analisis ---------- */

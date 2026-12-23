@@ -213,6 +213,8 @@ figure { border-radius: 22px; }
 dialog { border-radius: 28px; }
 #makluman { border-radius: 18px; }
 
+.btn.padam { display: flex; margin: 28px auto 0; border-color: var(--merah); color: var(--merah); }
+
 /* Popup tahniah */
 #tahniah { overflow: visible; text-align: center; justify-items: center; padding: 0 24px 26px; }
 #tahniah[open] { animation: muncul .25s ease-out; }
