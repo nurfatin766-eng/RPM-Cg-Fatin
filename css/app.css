@@ -213,6 +213,32 @@ figure { border-radius: 22px; }
 dialog { border-radius: 28px; }
 #makluman { border-radius: 18px; }
 
+/* TH tertunggak dan profil murid */
+.th { padding: 4px 0 24px; }
+.th > p { margin: 2px 0 12px; color: var(--lembut); }
+.th.beres { display: flex; align-items: center; gap: 16px; padding: 18px; border-radius: 20px; background: var(--pudina); }
+.th.beres .bunga { flex: none; width: 58px; }
+.siapa { font-weight: 600; }
+.sebaris { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.senarai button { min-width: 0; } .senarai li { min-width: 0; }
+.nama { border: 0; padding: 3px 0; background: none; font-weight: inherit; text-align: left; text-decoration: underline; text-decoration-color: var(--jambu); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.orang { display: flex; flex-wrap: wrap; gap: 8px; }
+.orang .nama { min-height: 44px; padding: 8px 16px; border-radius: 999px; background: var(--bedak); font-weight: 600; text-decoration: none; }
+#jumpa h2 { margin: 8px 0 10px; } #jumpa h2:last-child { margin-top: 24px; }
+.profil { display: flex; align-items: center; gap: 16px; padding: 18px; border-radius: 22px; background: var(--bedak); }
+.profil .bunga { flex: none; width: 70px; }
+.profil h1 { font-size: 1.5rem; overflow-wrap: anywhere; }
+.lencana { display: inline-block; flex: none; min-width: 50px; padding: 4px 8px; border-radius: 10px; color: #fff; text-align: center; font-size: .95rem; }
+.lencana.tp1 { background: var(--tp1); } .lencana.tp2 { background: var(--tp2); color: #06181d; } .lencana.tp3 { background: var(--tp3); color: #06181d; } .lencana.tp4 { background: var(--tp4); color: #06181d; } .lencana.tp5 { background: var(--tp5); } .lencana.tp6 { background: var(--tp6); } .lencana.th { background: var(--th); }
+.kira { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+.p-rekod > h2 { margin-top: 28px; margin-bottom: 10px; }
+.capai { display: grid; gap: 10px; margin-bottom: 20px; }
+.capai li { display: flex; gap: 14px; align-items: flex-start; padding: 14px; border-radius: 20px; background: var(--putih); }
+.capai small { display: block; margin-top: 2px; color: var(--lembut); font-size: .9rem; }
+.lalu { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.lalu .pautan { min-height: 40px; }
+.capai .evidens { margin-top: 0; }
+
 .btn[hidden] { display: none; }
 .btn.buka { width: 100%; margin: -4px 0 26px; text-decoration: none; background: var(--bedak); border-color: transparent; color: #8c1c48; }
 .btn.padam { display: flex; margin: 28px auto 0; border-color: var(--merah); color: var(--merah); }

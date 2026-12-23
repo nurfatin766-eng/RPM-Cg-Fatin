@@ -54,19 +54,53 @@
     return rekod.filter(r => ['subjek', 'kelas', 'tajuk', 'sk', 'sp'].every(k => !t[k] || r[k] === t[k]));
   }
 
-  function taburan(rekod, tapisan) {
-    const terkini = new Map(), sp = new Set();
-    const ikutMasa = tapis(rekod, tapisan || {}).sort((a, b) =>
-      (a.tarikh + a.masa + (a.kemasKini || '')).localeCompare(b.tarikh + b.masa + (b.kemasKini || '')));
-    ikutMasa.forEach(r => {
-      const kunciSp = JSON.stringify([r.subjek, r.tingkatan, r.tajuk, r.sk, r.sp]);
-      sp.add(kunciSp);
-      r.murid.forEach(m => {
-        const kunci = JSON.stringify([r.kelas, m.nama, kunciSp]);
-        if (m.tp === 'TH' && terkini.has(kunci)) return;
-        terkini.set(kunci, { nama: m.nama, kelas: r.kelas, sp: r.sp, tp: m.tp });
-      });
+  const kunciSp = r => JSON.stringify([r.subjek, r.tingkatan, r.tajuk, r.sk, r.sp]);
+  const lamaDahulu = rekod => rekod.slice().sort((a, b) =>
+    (a.tarikh + a.masa + (a.kemasKini || '')).localeCompare(b.tarikh + b.masa + (b.kemasKini || '')));
+
+  /** Kedudukan terkini setiap murid bagi setiap SP. TH tidak menggantikan TP yang sudah ada. */
+  function terkiniSemua(rekod) {
+    const terkini = new Map();
+    lamaDahulu(rekod).forEach(r => r.murid.forEach(m => {
+      const kunci = JSON.stringify([r.kelas, m.nama, kunciSp(r)]);
+      if (m.tp === 'TH' && terkini.has(kunci) && terkini.get(kunci).tp !== 'TH') return;
+      terkini.set(kunci, { nama: m.nama, kelas: r.kelas, sp: r.sp, tp: m.tp, id: r.id });
+    }));
+    return terkini;
+  }
+
+  /** Rekod yang masih menunggu murid TH, terbaharu dahulu. */
+  function thTertunggak(rekod) {
+    const ikut = new Map(), murid = new Set();
+    terkiniSemua(rekod).forEach(m => {
+      if (m.tp !== 'TH') return;
+      murid.add(JSON.stringify([m.kelas, m.nama]));
+      if (!ikut.has(m.id)) ikut.set(m.id, []);
+      ikut.get(m.id).push(m.nama);
     });
+    return { bilMurid: murid.size, senarai: lamaDahulu(rekod).reverse().filter(r => ikut.has(r.id)).map(r => ({ rekod: r, nama: ikut.get(r.id) })) };
+  }
+
+  /** Semua pentaksiran seorang murid, dikumpulkan mengikut subjek dan SP. */
+  function profilMurid(rekod, kelas, nama) {
+    const subjek = new Map();
+    lamaDahulu(rekod).filter(r => r.kelas === kelas).forEach(r => {
+      const m = r.murid.find(x => x.nama === nama);
+      if (!m) return;
+      if (!subjek.has(r.subjek)) subjek.set(r.subjek, new Map());
+      const sp = subjek.get(r.subjek), k = kunciSp(r);
+      if (!sp.has(k)) sp.set(k, { tajuk: r.tajuk, sk: r.sk, sp: r.sp, tp: '', sejarah: [] });
+      const x = sp.get(k);
+      x.sejarah.unshift({ id: r.id, tarikh: r.tarikh, tp: m.tp, evidens: m.evidens || [] });
+      if (m.tp !== 'TH' || !x.tp || x.tp === 'TH') { x.tp = m.tp; x.tarikh = r.tarikh; }
+    });
+    return [...subjek].sort((a, b) => a[0].localeCompare(b[0])).map(([s, sp]) => ({
+      subjek: s, item: [...sp.values()].sort((a, b) => a.sp.localeCompare(b.sp, 'ms', { numeric: true }))
+    }));
+  }
+
+  function taburan(rekod, tapisan) {
+    const dipilih = tapis(rekod, tapisan || {}), terkini = terkiniSemua(dipilih), sp = new Set(dipilih.map(kunciSp));
     const h = { kiraan: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 }, th: 0, jumlah: 0, unit: sp.size > 1 ? 'pentaksiran' : 'murid', senarai: {} };
     terkini.forEach(m => {
       (h.senarai[m.tp] = h.senarai[m.tp] || []).push(m);
@@ -76,5 +110,5 @@
     return h;
   }
 
-  return { HARI, tambahHari, nomborHari, namaHari, tarikhPanjang, tarikhPendek, sekarang, awalMinggu, cariCuti, mingguSekolah, teksMinggu, tetapSemua, belumDiisi, tingkatanKelas, tapis, taburan };
+  return { HARI, tambahHari, nomborHari, namaHari, tarikhPanjang, tarikhPendek, sekarang, awalMinggu, cariCuti, mingguSekolah, teksMinggu, tetapSemua, belumDiisi, tingkatanKelas, tapis, taburan, thTertunggak, profilMurid };
 });
