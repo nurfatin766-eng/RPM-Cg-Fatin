@@ -213,6 +213,8 @@ figure { border-radius: 22px; }
 dialog { border-radius: 28px; }
 #makluman { border-radius: 18px; }
 
+.btn[hidden] { display: none; }
+.btn.buka { width: 100%; margin: -4px 0 26px; text-decoration: none; background: var(--bedak); border-color: transparent; color: #8c1c48; }
 .btn.padam { display: flex; margin: 28px auto 0; border-color: var(--merah); color: var(--merah); }
 
 /* Popup tahniah */

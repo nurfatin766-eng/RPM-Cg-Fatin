@@ -449,20 +449,46 @@
 
   /* ---------- 5. Tetapan ---------- */
   const barisCuti = c => `<li><input name="cNama" aria-label="Nama cuti" placeholder="Nama cuti" value="${esc(c.nama)}"><input type="date" name="cMula" aria-label="Cuti mula" value="${esc(c.mula)}"><input type="date" name="cTamat" aria-label="Cuti tamat" value="${esc(c.tamat)}"><button type="button" class="pautan" data-buangcuti>Buang</button></li>`;
+  const pautanGoogle = u => /^https:\/\/(docs|drive)\.google\.com\//.test(u.trim()) ? u.trim() : '';
+  const butangBuka = (medanNama, teks, url) => `<a class="btn buka" data-untuk="${medanNama}" target="_blank" rel="noopener"${pautanGoogle(url || '') ? ` href="${esc(pautanGoogle(url))}"` : ' hidden'}>${teks}</a>`;
+  /** Selepas guru membuka senarai murid dan kembali ke app, baca semula nama murid. */
+  let semakMurid = false;
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden || !semakMurid || !S.guru) return;
+    semakMurid = false;
+    const s = S;
+    try {
+      const m = await Api.panggil('mula');
+      if (s !== S) return;
+      const berubah = JSON.stringify(m.kelas) !== JSON.stringify(S.kelas);
+      S.kelas = m.kelas; S.amaran = m.amaran;
+      if (m.amaran) maklum(m.amaran, 'ralat');
+      else if (berubah) maklum(`Senarai murid dikemas kini: ${m.kelas.reduce((n, k) => n + k.murid.length, 0)} murid.`);
+    } catch (e) { tangani(e); }
+  });
   function paparTetapan(isi) {
     const t = S.tetapan;
     isi.innerHTML = `<h1>Tetapan</h1><form id="tetapan"><section><h2>Google Sheet dan Drive</h2>
       <p>Kongsi setiap Sheet dan folder sebagai <b>Editor</b> dengan <b class="akaun">${esc(S.akaunPusat || 'akaun pusat')}</b>, kemudian tampal pautannya.</p>
       ${medan('Senarai murid (Google Sheet)', `<input name="murid" inputmode="url" value="${esc(t.murid)}">`, 'Perlu ada lajur Nama dan Kelas.')}
+      ${butangBuka('murid', 'Buka senarai murid', t.murid)}
       ${medan('Simpanan rekod (Google Sheet)', `<input name="rekod" inputmode="url" value="${esc(t.rekod)}">`, 'Guna Sheet kosong. Tab Rekod dicipta sendiri.')}
+      ${butangBuka('rekod', 'Buka Sheet rekod', t.rekod)}
       ${medan('Folder evidens (Google Drive)', `<input name="folder" inputmode="url" value="${esc(t.folder)}">`, 'Folder subjek, kelas dan hari dicipta sendiri di dalamnya.')}
+      ${butangBuka('folder', 'Buka folder evidens', t.folder)}
       <ul id="uji">${(S.uji || []).map(u => `<li class="${u.ok ? 'ok' : 'gagal'}"><b>${esc(u.nama)}: ${u.ok ? 'Berjaya' : 'Gagal'}</b> ${esc(u.mesej)}</li>`).join('')}</ul></section>
       <section><h2>Minggu persekolahan</h2><div class="dua">${medan('Tarikh mula sesi', `<input type="date" name="tarikhMula" value="${esc(t.tarikhMula)}">`)}
       ${medan('Hari persekolahan', `<select name="hariMula"><option value="1">Isnin hingga Jumaat</option><option value="0"${String(t.hariMula) === '0' ? ' selected' : ''}>Ahad hingga Khamis</option></select>`)}</div>
       <h3>Cuti</h3><p class="nota">Minggu yang bercuti penuh tidak dikira.</p><ul id="cuti">${(t.cuti || []).map(barisCuti).join('')}</ul><button type="button" class="btn" id="tambahCuti">Tambah cuti</button></section>
       <button class="btn utama besar" id="simpan">Simpan dan uji sambungan</button></form>
       <section class="akaunSaya"><h2>Akaun</h2><p>${esc(S.guru.nama)}<br>${esc(S.guru.email)}</p><button class="btn" id="keluar" type="button">Log keluar</button></section>`;
+    isi.oninput = e => {
+      const a = $(`.buka[data-untuk="${e.target.name}"]`); if (!a) return;
+      const u = pautanGoogle(e.target.value);
+      a.hidden = !u; if (u) a.href = u; else a.removeAttribute('href');
+    };
     isi.onclick = e => {
+      if (e.target.closest('.buka[data-untuk="murid"]')) semakMurid = true;
       if (e.target.id === 'tambahCuti') { $('#cuti').insertAdjacentHTML('beforeend', barisCuti({ nama: '', mula: '', tamat: '' })); $('#cuti li:last-child input').focus(); }
       else if (e.target.closest('[data-buangcuti]')) e.target.closest('li').remove();
       else if (e.target.id === 'keluar') keluar();
