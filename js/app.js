@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const L = window.Logik, Api = window.Api, Carta = window.Carta, Laporan = window.Laporan;
+  const L = window.Logik, Api = window.Api, Carta = window.Carta, Laporan = window.Laporan, Gerak = window.Gerak;
   const $ = (s, a = document) => a.querySelector(s), $$ = (s, a = document) => [...a.querySelectorAll(s)];
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const idBaru = () => crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
@@ -30,6 +30,7 @@
   function maklum(t, jenis) {
     const m = $('#makluman');
     m.textContent = t; m.className = 'tunjuk ' + (jenis || '');
+    if (jenis === 'ralat') Gerak.goncang(m); else Gerak.naik(m);
     clearTimeout(pemasa); pemasa = setTimeout(() => { m.className = ''; }, jenis === 'ralat' ? 7000 : 3500);
   }
   function tangani(e) {
@@ -37,13 +38,17 @@
     if (!e.kod) console.error(e);
     maklum(e.kod ? e.message : 'Berlaku ralat dalam app. Muat semula halaman.', 'ralat');
   }
+  const bekerja = (btn, teks) => { btn.classList.add('kerja'); btn.innerHTML = `${bunga('putar')}<span>${esc(teks)}</span>`; };
   async function sibuk(btn, teks, fn) {
     if (btn.disabled) return;
-    const asal = btn.textContent, isi = $('#isi');
-    btn.disabled = true; btn.textContent = teks;
+    const asal = btn.textContent, isi = $('#isi'), kotak = btn.getBoundingClientRect(), m = $('#makluman');
+    btn.disabled = true; m.className = ''; bekerja(btn, teks);
     if (isi) isi.inert = true; // elak perubahan yang tidak ikut disimpan
-    try { await fn(); } catch (e) { tangani(e); }
-    finally { btn.disabled = false; btn.textContent = asal; if (isi) isi.inert = false; }
+    try {
+      await fn();
+      if (m.classList.contains('tunjuk') && !m.classList.contains('ralat')) { m.classList.add('siap'); if (btn.id !== 'padam') Gerak.letup(kotak); }
+    } catch (e) { tangani(e); Gerak.goncang(btn); }
+    finally { btn.disabled = false; btn.classList.remove('kerja'); btn.textContent = asal; if (isi) isi.inert = false; }
   }
   const pilihan = (senarai, nilai, kosong) => `<option value="">${esc(kosong)}</option>` + senarai.map(x => {
     const [v, t] = Array.isArray(x) ? x : [x, x];
@@ -65,15 +70,18 @@
       e.preventDefault();
       const btn = $('button', f), kata = f.kata.value;
       if (btn.disabled) return;
-      btn.disabled = true; btn.textContent = 'Log masuk…';
-      Api.login(f.email.value.trim(), kata).then(muat).catch(r => { $('.mesej').textContent = r.message; btn.disabled = false; btn.textContent = 'Log masuk'; });
+      btn.disabled = true; bekerja(btn, 'Log masuk…');
+      Api.login(f.email.value.trim(), kata).then(() => {
+        Gerak.tutupTirai(btn.getBoundingClientRect(), `${bunga('b1 putar')}<p>Memuatkan data kelas…</p>`);
+        return muat().finally(Gerak.bukaTirai);
+      }).catch(r => { $('.mesej').textContent = r.message; btn.disabled = false; btn.classList.remove('kerja'); btn.textContent = 'Log masuk'; Gerak.goncang(f); });
     };
   }
 
   async function muat() {
     // Kekalkan borang dan gambar dalam ingatan jika guru yang sama log masuk semula.
     if (S.guru && S.guru.email !== Api.email()) S = mulaS();
-    app.className = 'luar'; app.innerHTML = '<p class="muat">Memuatkan data kelas…</p>';
+    app.className = 'luar'; app.innerHTML = '<div class="muat">' + bunga('b1 putar') + '<p>Memuatkan data kelas…</p></div>';
     try {
       const [m, rekod, dskp, akhir] = await Promise.all([Api.panggil('mula'), Api.panggil('senaraiRekod').catch(e => { if (['KONGSI', 'TETAPAN'].includes(e.kod)) return { gagal: e.message }; throw e; }),
         Api.panggil('dskp').catch(e => { if (['KONGSI', 'DSKP'].includes(e.kod)) return { gagal: e.message }; throw e; }),
@@ -99,15 +107,23 @@
     app.className = 'dalam';
     app.innerHTML = `<nav aria-label="Menu utama">${TAB.map(([k, n]) => `<button type="button" data-tab="${k}">${ikon(k)}<span>${n}</span></button>`).join('')}</nav><div class="badan"><div id="giliran"></div><main id="isi" tabindex="-1"></main></div>`;
     $('nav').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) pergi(b.dataset.tab); };
-    papar(); paparGiliran();
+    halamanLalu = null; papar(); paparGiliran();
   }
   function pergi(tab) { S.tab = tab; S.detail = S.profil = null; S.jejak = []; S.sub = ''; S.buka = false; papar(); scrollTo(0, 0); $('#isi').focus({ preventScroll: true }); }
+  /** Kedudukan halaman semasa; perubahan padanya mencetuskan animasi pertukaran halaman. */
+  let halamanLalu = null;
+  function kedudukan() {
+    const p = S.profil, dalam = [S.sub, S.buka, S.detail && S.detail.id, S.detail && S.detail.betul, !S.detail && p && p.kelas + p.nama, !S.detail && p && (p.tukar || p.laporan)];
+    return { kunci: JSON.stringify([S.tab, ...dalam.map(x => typeof x === 'object' ? Boolean(x) : x)]), tab: TAB.findIndex(x => x[0] === S.tab), dalam: S.jejak.length * 10 + dalam.filter(Boolean).length };
+  }
   function papar() {
     $$('nav [data-tab]').forEach(b => b.toggleAttribute('aria-current', b.dataset.tab === S.tab));
     const isi = $('#isi');
     isi.className = 'p-' + S.tab;
     isi.onclick = isi.onkeydown = isi.oninput = isi.onchange = isi.onsubmit = null;
     PAPAR[S.tab](isi);
+    const kini = kedudukan(), lalu = halamanLalu; halamanLalu = kini;
+    if (lalu && lalu.kunci !== kini.kunci) Gerak.halaman(isi, (kini.dalam - lalu.dalam || kini.tab - lalu.tab) < 0 ? -1 : 1);
   }
 
   /* ---------- Navigasi rekod dan profil: Kembali membawa ke tempat asal ---------- */
@@ -217,7 +233,7 @@
   const dialog = $('#pilihGambar');
   let terima = null;
   function ambilGambar(nama, fn) { terima = fn; $('#namaGambar').textContent = nama; dialog.showModal(); }
-  $('#tutupGambar').onclick = () => dialog.close();
+  $('#tutupGambar').onclick = () => Gerak.tutupDialog(dialog);
   const kumpulan = $('#kumpulan');
   function pilihKumpulan(murid, fn) {
     $('#senaraiKumpulan').innerHTML = murid.map((m, i) => `<label class="tanda"><input type="checkbox" value="${i}"><span>${esc(m.nama)}</span>${m.tp === 'TH' ? '<em>TH</em>' : ''}</label>`).join('');
@@ -227,7 +243,7 @@
     };
     $('#senaraiKumpulan').onchange = kira;
     $('#semuaKumpulan').onclick = () => { kotak().forEach((k, i) => { k.checked = murid[i].tp !== 'TH'; }); kira(); };
-    $('#batalKumpulan').onclick = () => kumpulan.close();
+    $('#batalKumpulan').onclick = () => Gerak.tutupDialog(kumpulan);
     $('#terusKumpulan').onclick = () => { const p = kotak().filter(k => k.checked).map(k => +k.value); kumpulan.close(); fn(p); };
     kira(); kumpulan.showModal(); $('#senaraiKumpulan').scrollTop = 0;
   }
@@ -297,8 +313,8 @@
 
   /* ---------- Popup tahniah ---------- */
   const tahniah = $('#tahniah');
-  $('#tutupTahniah').onclick = () => tahniah.close();
-  tahniah.onclick = e => { if (e.target === tahniah) tahniah.close(); };
+  $('#tutupTahniah').onclick = () => Gerak.tutupDialog(tahniah);
+  tahniah.onclick = e => { if (e.target === tahniah) Gerak.tutupDialog(tahniah); };
   tahniah.onclose = () => $$('.tabur').forEach(x => x.remove());
   function raikan(r, gambar) {
     $('#butirTahniah').textContent = `${r.kelas}, ${r.subjek}. ${r.murid.length} murid sudah direkod.${gambar ? ` ${gambar} gambar sedang dihantar, jangan tutup app dahulu.` : ''}`;
@@ -347,7 +363,7 @@
         S.borang = { id: idBaru(), tarikh: k.tarikh, masa: k.masa, kelas: '', tingkatan: '', subjek: '', tajuk: '', sk: '', sp: '', murid: [] };
         S.buka = true; papar();
       } else if (e.target.id === 'sambung') { S.buka = true; papar(); scrollTo(0, 0); }
-      else if (e.target.id === 'buangDraf') { if (confirm('Buang isian ini? TP dan gambar yang belum disimpan akan hilang.')) { buangDraf(); papar(); } }
+      else if (e.target.id === 'buangDraf') { if (confirm('Buang isian ini? TP dan gambar yang belum disimpan akan hilang.')) { const s = S; Gerak.hilang($('.draf')).then(() => { if (s === S && !S.buka) { buangDraf(); papar(); } }); } }
       else bukaKad(e);
     };
   }

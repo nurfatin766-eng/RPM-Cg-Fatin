@@ -243,6 +243,25 @@ details { margin: 4px 0 16px; } summary { padding: 10px 0; color: var(--utama); 
 .jadualTp .lencana { min-width: 40px; padding: 2px 5px; font-size: .82rem; }
 .nota2 li { padding: 3px 0; }
 
+/* Animasi tindak balas (lihat gerak.js) */
+.badan { overflow-x: clip; }
+.btn { transition: transform .12s, box-shadow .12s, background-color .2s; }
+.btn.kerja:disabled { opacity: 1; gap: 10px; background: var(--utama); border-color: var(--utama); color: #fff; }
+.btn .bunga { flex: none; width: 26px; margin: 0; }
+.putar { animation: putar 1.6s linear infinite; transform-origin: 50% 50%; }
+@keyframes putar { to { transform: rotate(360deg); } }
+.muat { display: grid; justify-items: center; gap: 18px; padding-top: 32vh; } .muat .bunga { width: 92px; }
+.tirai { position: fixed; inset: 0; z-index: 20; display: grid; align-content: center; justify-items: center; gap: 22px; background: var(--utama); color: #fff; font-size: 1.15rem; font-weight: 700; }
+.tirai .bunga { width: 130px; }
+.login .kelopak { transform-origin: 50px 50px; animation: mekar .7s cubic-bezier(.2, 1.6, .4, 1) both; }
+.serpih { position: fixed; z-index: 12; width: 13px; height: 17px; margin: -8px; border-radius: 90% 10% 90% 30%; background: var(--jambu); pointer-events: none; }
+.serpih.w1 { background: var(--kuning); } .serpih.w2 { background: var(--utama); } .serpih.w3 { background: var(--daun); }
+dialog[open] { animation: timbul .3s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes timbul { from { opacity: 0; transform: translateY(40px) scale(.9); } }
+#makluman.siap { display: flex; align-items: center; gap: 12px; }
+#makluman.siap::before { content: "✓"; flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--kuning); color: var(--dakwat); font-weight: 800; animation: cop .5s cubic-bezier(.2, 1.8, .4, 1); }
+@keyframes cop { from { transform: scale(0) rotate(-120deg); } }
+
 /* TP keseluruhan, bimbingan dan laporan murid */
 .enam { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-bottom: 6px; }
 .pilih .cadang[aria-pressed=false] { border: 2px dashed var(--utama); color: var(--utama); font-weight: 800; }
@@ -343,3 +362,4 @@ div.amaran .btn { margin: 10px 0 0; }
   .gulung { overflow: visible; } thead { display: table-header-group; }
   .jadualTp { font-size: 9pt; } .jadualTp th, .jadualTp td { padding: 3px 6px 3px 0; } .sasar { display: none; }
 }
+@media print { .serpih, .tirai { display: none !important; } }
